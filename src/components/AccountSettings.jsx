@@ -22,6 +22,7 @@ export function AccountSettings({ open, onClose }) {
       if (pw || pw2) {
         // Same rule as the Supabase Auth password policy (security review, Oct 18, 2026).
         if (pw.length < 10 || !/[a-z]/i.test(pw) || !/\d/.test(pw)) throw new Error('Use at least 10 characters, with letters and at least one number.')
+        if (pw !== pw.trim()) throw new Error('Remove the space at the start or end of the password.')
         if (pw !== pw2) throw new Error('The two passwords do not match.')
         const { error } = await supabase.auth.updateUser({ password: pw })
         if (error) throw error

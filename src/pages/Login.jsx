@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { toast } from 'sonner'
+import { Eye, EyeOff } from 'lucide-react'
 
 export function Login() {
   const { signIn } = useAuth()
@@ -9,12 +10,29 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [showPw, setShowPw] = useState(false)
 
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true); setError('')
-    try { await signIn(email.trim(), password) }
-    catch (err) { setError(err.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : err.message) }
+    // Emails are stored in lowercase; phones often capitalise the first letter.
+    const addr = email.trim().toLowerCase()
+    try {
+      try { await signIn(addr, password) }
+      catch (err) {
+        // A password copied from a message or spreadsheet often carries a
+        // space at the start or end. App passwords never do, so retry once
+        // without it before reporting a failure.
+        const clean = password.trim()
+        if (err.message !== 'Invalid login credentials' || clean === password) throw err
+        await signIn(addr, clean)
+      }
+    }
+    catch (err) {
+      setError(err.message === 'Invalid login credentials'
+        ? 'Email or password is incorrect. Tap the eye to check what you typed: capital letters, 0 and O, 1 and l look alike. Still stuck? Ask your admin for a new temporary password.'
+        : /rate limit|too many/i.test(err.message) ? 'Too many attempts. Wait 5 minutes, then try again.' : err.message)
+    }
     finally { setBusy(false) }
   }
 
@@ -46,11 +64,17 @@ export function Login() {
           </div>
           <div>
             <label className="label" htmlFor="email">Email</label>
-            <input id="email" type="email" autoComplete="username" className="input h-9" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input id="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="input h-9" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
           <div>
             <label className="label" htmlFor="pw">Password</label>
-            <input id="pw" type="password" autoComplete="current-password" className="input h-9" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <div className="relative">
+              <input id="pw" type={showPw ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="input h-9 w-full pr-10" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw}
+                className="absolute inset-y-0 right-0 w-10 flex items-center justify-center text-ink-3 hover:text-ink">
+                {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
           {error && <p className="text-[13px] text-bad">{error}</p>}
           <button className="btn-primary w-full h-9" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
