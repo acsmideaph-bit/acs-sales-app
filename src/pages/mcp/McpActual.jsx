@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchAccounts, fetchFilers, useProfiles } from '../../lib/data'
 import { useAuth } from '../../context/AuthContext'
 import { fmt, toDate, todayYmd } from '../../lib/dates'
-import { fetchActualVisits, fetchPlans, fetchDailyNotes, saveDailyNote, buildSnapshot, monthLabel } from '../../lib/mcp'
+import { fetchActualVisits, fetchPlans, fetchDailyNotes, saveDailyNote, buildSnapshot, monthLabel, activityCalendarItems, activitiesAsNotes } from '../../lib/mcp'
 import { downloadSnapshotPdf } from '../../lib/lazy'
 import { MonthCalendar } from '../../components/MonthCalendar'
 import { PageHeader, Spinner, Empty, Modal, Segmented } from '../../components/ui'
@@ -111,7 +111,9 @@ function PersonActual({ month, userId, owner, isSelf, canWrite, onBack }) {
 
   const items = useMemo(() => {
     if (!visits) return []
-    const done = visits.map((v) => ({ id: v.id, visit_date: v.visit_date, period: v.period, label: v.company, tone: 'done' }))
+    // Non-visit days from the plan (admin day, leave...) always show, in grey:
+    // they explain an empty day and are never "missed".
+    const done = [...visits.map((v) => ({ id: v.id, visit_date: v.visit_date, period: v.period, label: v.company, tone: 'done' })), ...activityCalendarItems(plan, accById)]
     if (!showPlan || !plan) return done
     const today = todayYmd()
     const missed = (plan.visits || []).filter((pv) => !visits.some((v) => v.account_id === pv.account_id && v.visit_date === pv.visit_date))
@@ -125,7 +127,7 @@ function PersonActual({ month, userId, owner, isSelf, canWrite, onBack }) {
   const generate = async () => {
     setBusy(true)
     try {
-      const snap = buildSnapshot({ month, owner: owner || { id: userId, full_name: '' }, visits, planned, notes })
+      const snap = buildSnapshot({ month, owner: owner || { id: userId, full_name: '' }, visits, planned, notes: activitiesAsNotes(plan, notes) })
       const { error } = await supabase.from('mcp_archive').insert({ owner_id: userId, month, snapshot: snap })
       if (error) throw error
       downloadSnapshotPdf(snap, `MCP Actual ${month.slice(0, 7)} - ${owner?.full_name || ''}.pdf`)
@@ -159,9 +161,10 @@ function PersonActual({ month, userId, owner, isSelf, canWrite, onBack }) {
           <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-ok-soft border border-ok/30" /> Approved visit</span>
           <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-accent-soft border border-accent/20" /> Planned, upcoming</span>
           <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-bad-soft border border-bad/30" /> Planned, no approved FCR</span>
+          <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm bg-black/[0.045] border border-line-strong" /> Activity, no FCR needed</span>
         </div>
         <MonthCalendar month={month} items={items} notes={notes} readOnly
-          onItemClick={(it) => !String(it.id).startsWith('p-') && navigate(`/fcr/${it.id}`)}
+          onItemClick={(it) => (it.kind === 'activity' ? toast.message([it.label, it.sub].filter(Boolean).join(' · ')) : !String(it.id).startsWith('p-') && navigate(`/fcr/${it.id}`))}
           onNoteClick={isSelf && canWrite ? (d) => setNoteEdit({ date: d, text: notes[d] || '' }) : (d) => notes[d] && toast.message(notes[d])} />
       </div>
       <Modal open={Boolean(noteEdit)} onClose={() => setNoteEdit(null)} title={noteEdit ? `Note for ${fmt(noteEdit.date, 'EEE, MMM d')}` : ''}

@@ -50,7 +50,7 @@ export async function fetchActualVisits({ ownerIds, month }) {
 }
 
 export async function fetchPlans({ ownerIds, month }) {
-  let q = supabase.from('itineraries').select('id, owner_id, status, visits').eq('month', month)
+  let q = supabase.from('itineraries').select('id, owner_id, status, visits, activities').eq('month', month)
   if (ownerIds) q = q.in('owner_id', ownerIds)
   const { data, error } = await q
   if (error) throw error
@@ -102,3 +102,56 @@ export function byDayPeriod(items, labelOf) {
 }
 
 export const monthLabel = (m) => format(toDate(m), 'MMMM yyyy')
+
+// ---------------------------------------------------------------------------
+// Visit purposes and non-visit activities (orientation, Nov 23, 2026).
+// Activities live in itineraries.activities, never in visits, so every visit
+// count (plan vs actual, dashboards, digests) stays a field-work measure.
+// ---------------------------------------------------------------------------
+
+export const PURPOSES = ['Account review', 'Collection', 'Product training', 'Program execution', 'Project follow-up', 'Sub-dealer development', 'Merchandising / mock-up', 'Prospecting']
+export const OTHERS = 'Others'
+export const ACTIVITY_TYPES = ['Admin Day', 'Incentive Trip', 'Pro Shop Opening', 'Personal Leave', OTHERS]
+export const PERIODS = [{ value: 'AM', label: 'AM' }, { value: 'PM', label: 'PM' }, { value: 'DAY', label: 'Whole day' }]
+
+export const newActivity = (date = '') => ({ id: crypto.randomUUID(), activity: '', other: '', visit_date: date, period: 'DAY', account_id: '', notes: '' })
+
+// "Others (Warranty audit)" style label; plain type otherwise.
+export const activityLabel = (a) => (a.activity === OTHERS ? (String(a.other || '').trim() || OTHERS) : a.activity) || 'Activity'
+
+// Purpose is stored as plain text. Anything that is not a listed purpose was
+// typed under "Others".
+export const purposeChoice = (purpose) => (!purpose ? '' : PURPOSES.includes(purpose) ? purpose : OTHERS)
+
+// Calendar items for a plan: visits in blue, activities in grey (a whole-day
+// activity fills both AM and PM).
+export function planCalendarItems(plan, accById, { visitTone } = {}) {
+  const visits = (plan?.visits || []).map((v) => ({
+    id: v.id, kind: 'visit', visit_date: v.visit_date, period: v.period,
+    label: accById[v.account_id]?.company_name || 'Account', sub: v.purpose, tone: visitTone,
+  }))
+  return [...visits, ...activityCalendarItems(plan, accById)]
+}
+
+export function activityCalendarItems(plan, accById = {}) {
+  const out = []
+  for (const a of plan?.activities || []) {
+    const acct = a.account_id ? accById[a.account_id]?.company_name : ''
+    const sub = [acct, a.added_after_approval ? 'added after approval' : '', a.notes].filter(Boolean).join(' · ')
+    const base = { kind: 'activity', visit_date: a.visit_date, label: activityLabel(a), sub, tone: 'activity', entryId: a.id }
+    if (a.period === 'DAY') out.push({ ...base, id: `${a.id}-am`, period: 'AM' }, { ...base, id: `${a.id}-pm`, period: 'PM' })
+    else out.push({ ...base, id: a.id, period: a.period })
+  }
+  return out
+}
+
+// Activities as day notes for the archived MCP Actual PDF.
+export function activitiesAsNotes(plan, notes = {}) {
+  const out = { ...notes }
+  for (const a of plan?.activities || []) {
+    const when = a.period === 'DAY' ? 'whole day' : a.period
+    const line = `${activityLabel(a)} (${when})`
+    out[a.visit_date] = out[a.visit_date] ? `${out[a.visit_date]}; ${line}` : line
+  }
+  return out
+}

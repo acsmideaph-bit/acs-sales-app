@@ -6,14 +6,15 @@ import { fmt, todayYmd, toDate } from '../lib/dates'
 // appears only when something is scheduled on one). Shared by MCP Plan and
 // MCP Actual so both read the same way as the paper MCP.
 //
-// items: [{ id, visit_date, period, label, sub?, tone?: 'plan'|'done'|'missed' }]
+// items: [{ id, visit_date, period, label, sub?, tone?: 'plan'|'done'|'missed'|'activity' }]
+// 'activity' (grey) = a non-visit day on the MCP Plan: admin day, leave, ...
 export function MonthCalendar({ month, items = [], notes = {}, onAddDay, onItemClick, onNoteClick, readOnly }) {
   const hasSat = items.some((i) => toDate(i.visit_date).getDay() === 6)
   const weeks = monthWeeks(month, { includeSaturday: hasSat })
   const cols = hasSat ? 6 : 5
   const today = todayYmd()
   const at = (d, p) => items.filter((i) => i.visit_date === d && (i.period === 'PM' ? 'PM' : 'AM') === p)
-  const toneCls = (t) => t === 'done' ? 'bg-ok-soft text-ok border-ok/20' : t === 'missed' ? 'bg-bad-soft text-bad border-bad/20' : 'bg-accent-soft text-accent border-accent/15'
+  const toneCls = (t) => t === 'done' ? 'bg-ok-soft text-ok border-ok/20' : t === 'missed' ? 'bg-bad-soft text-bad border-bad/20' : t === 'activity' ? 'bg-black/[0.045] text-ink-2 border-line-strong italic' : 'bg-accent-soft text-accent border-accent/15'
 
   return (
     <div className="overflow-x-auto">
@@ -37,7 +38,7 @@ export function MonthCalendar({ month, items = [], notes = {}, onAddDay, onItemC
                             className={`h-6 w-6 rounded flex items-center justify-center hover:bg-black/[0.06] ${notes[d] ? 'text-warn' : 'text-ink-4'}`}><StickyNote size={13} /></button>
                         )}
                         {!readOnly && onAddDay && (
-                          <button title="Add visit" onClick={() => onAddDay(d)} className="h-6 w-6 rounded flex items-center justify-center text-ink-4 hover:bg-black/[0.06] hover:text-accent"><Plus size={14} /></button>
+                          <button title="Add visit or activity" onClick={() => onAddDay(d)} className="h-6 w-6 rounded flex items-center justify-center text-ink-4 hover:bg-black/[0.06] hover:text-accent"><Plus size={14} /></button>
                         )}
                       </div>
                     </div>

@@ -5,6 +5,7 @@ import { supabase, rpc } from '../../lib/supabase'
 import { fetchAccounts, useProfiles } from '../../lib/data'
 import { useAuth } from '../../context/AuthContext'
 import { fmt, fmtDateTime } from '../../lib/dates'
+import { planCalendarItems } from '../../lib/mcp'
 import { MonthCalendar } from '../../components/MonthCalendar'
 import { PageHeader, Spinner, Empty, prompt, confirm } from '../../components/ui'
 import { notifyPendingChanged } from '../../components/Layout'
@@ -59,14 +60,14 @@ export function PlanApprovals() {
                     <button className="btn-ghost w-7 px-0" onClick={() => setOpen(isOpen ? null : p.id)} aria-label="Show plan">{isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{byId[p.owner_id]?.full_name} <span className="text-ink-3 font-normal">· {fmt(p.month, 'MMMM yyyy')}</span></p>
-                      <p className="text-[12px] text-ink-3">{visits.length} visits · {accounts} accounts · submitted {fmtDateTime(p.submitted_at)}</p>
+                      <p className="text-[12px] text-ink-3">{visits.length} visits · {accounts} accounts{(p.activities || []).length ? ` · ${(p.activities || []).length} non-visit ${(p.activities || []).length === 1 ? 'activity' : 'activities'}` : ''} · submitted {fmtDateTime(p.submitted_at)}</p>
                     </div>
                     <button className="btn-danger" onClick={() => decide(p, false)}><X size={14} /> Return</button>
                     <button className="btn-ok" onClick={() => decide(p, true)}><Check size={14} /> Approve</button>
                   </div>
                   {isOpen && (
                     <div className="border-t border-line">
-                      <MonthCalendar month={p.month} readOnly items={visits.map((v) => ({ id: v.id, visit_date: v.visit_date, period: v.period, label: accById[v.account_id]?.company_name || 'Account', sub: v.purpose }))} />
+                      <MonthCalendar month={p.month} readOnly items={planCalendarItems(p, accById)} />
                       {p.notes && <p className="px-4 py-3 text-[13px] text-ink-2 border-t border-line"><span className="text-ink-3">Notes: </span>{p.notes}</p>}
                     </div>
                   )}

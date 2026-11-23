@@ -47,7 +47,7 @@ export function AccountList() {
             <input className="input pl-8" placeholder="Search name, BP code, owner, region, KAM" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {canFile && hasTeam && <Segmented value={scope} onChange={setScope} options={[{ value: 'mine', label: 'My accounts' }, { value: 'all', label: 'Team' }]} />}
-          <Segmented value={type} onChange={setType} options={[{ value: 'all', label: 'All types' }, { value: 'dealer', label: 'Dealers' }, { value: 'sub_dealer', label: 'Sub-dealers' }]} />
+          <Segmented value={type} onChange={setType} options={[{ value: 'all', label: 'All types' }, { value: 'dealer', label: 'Dealers' }, { value: 'sub_dealer', label: 'Sub-dealers' }, { value: 'other', label: 'Other (no TTA)' }]} />
           <span className="ml-auto text-[12px] text-ink-3 tabular-nums">{rows.length} account{rows.length === 1 ? '' : 's'}</span>
         </div>
         {!accounts ? <Spinner /> : rows.length === 0 ? (
@@ -64,8 +64,8 @@ export function AccountList() {
                 {rows.map((a) => (
                   <tr key={a.id} className="clickable" onClick={() => navigate(`/accounts/${a.id}`)}>
                     <td className="font-medium">{a.company_name}{a.priority && <span className="ml-2 chip-info">{a.priority}</span>}</td>
-                    <td className="tabular-nums text-ink-2">{a.bp_code || (a.account_type === 'dealer' ? <span className="text-warn">Not in plan</span> : '')}</td>
-                    <td>{a.account_type === 'sub_dealer' ? 'Sub-dealer' : 'Dealer'}</td>
+                    <td className="tabular-nums text-ink-2">{a.bp_code || (a.account_type === 'dealer' ? <span className="text-warn">Not in plan</span> : a.account_type === 'other' ? <span className="text-warn">No BP yet</span> : '')}</td>
+                    <td>{a.account_type === 'sub_dealer' ? 'Sub-dealer' : a.account_type === 'other' ? <span className="chip-draft">Other (no TTA)</span> : 'Dealer'}</td>
                     <td className="text-ink-2">{a.region || a.area}</td>
                     <td className="text-ink-2">{a.account_type === 'sub_dealer' ? (accounts.find((p) => p.id === a.parent_dealer_id)?.company_name || '—') : a.dealer_classification}</td>
                     <td className="text-ink-2">{byId[a.kam_id]?.full_name || <span className="text-bad">Unassigned</span>}</td>

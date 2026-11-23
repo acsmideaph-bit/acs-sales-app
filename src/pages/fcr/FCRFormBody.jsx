@@ -180,6 +180,7 @@ function PerformanceSection({ s, value, loading }) {
   return (
     <section className="border border-ink rounded overflow-hidden">
       <SectionBar title={s.title} right={value?.bp_code ? <span className="hidden sm:inline not-italic font-medium">BP {value.bp_code}</span> : null} />
+      {value && !value.fy_target && <p className="px-3 py-2 bg-white text-[12px] text-ink-3 border-b border-line">No TTA target: this account is outside the plan, so its sales are incremental.</p>}
       {value ? <PerformanceTable snap={value} /> : (
         <p className="px-3 py-3 bg-white text-[13px] text-ink-3">{loading ? 'Loading the account target and sales…' : 'No TTA target found for this account and year.'}</p>
       )}

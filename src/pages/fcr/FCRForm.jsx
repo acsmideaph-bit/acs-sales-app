@@ -15,6 +15,7 @@ import { buildMinutes } from '../../lib/fcrMinutes'
 import { buildSuggestions } from '../../lib/fcrSuggestions'
 import { fetchOwnedDealers, fetchPerformance, performanceSnapshot, monthName, yearOf } from '../../lib/targets'
 import { SubDealerQuickAdd } from './SubDealerQuickAdd'
+import { OtherAccountQuickAdd } from './OtherAccountQuickAdd'
 import { downloadFcrPdf } from '../../lib/lazy'
 import { FCRFormBody, CustomerInfo } from './FCRFormBody'
 import { MinutesView } from '../../components/MinutesView'
@@ -57,6 +58,7 @@ export function FCRForm() {
   const [owned, setOwned] = useState(null)        // dealers the KAM holds in the visit month
   const [perfLoading, setPerfLoading] = useState(false)
   const [addSub, setAddSub] = useState(false)
+  const [addOther, setAddOther] = useState(false)
 
   const reloadAccounts = useCallback(() => fetchAccounts({ activeOnly: false }).then(setAccounts), [])
   useEffect(() => { reloadAccounts() }, [reloadAccounts])
@@ -420,8 +422,10 @@ export function FCRForm() {
   const ownedIds = new Set((owned || []).map((o) => o.account_id))
   const myDealers = accounts.filter((a) => a.account_type === 'dealer' && ownedIds.has(a.id))
   const mySubs = accounts.filter((a) => a.account_type === 'sub_dealer' && a.kam_id === fcr.owner_id && (a.active || a.id === fcr.account_id))
+  // Customers outside the TTA plan, added by the KAM (incremental sales).
+  const myOthers = accounts.filter((a) => a.account_type === 'other' && a.kam_id === fcr.owner_id && (a.active || a.id === fcr.account_id))
   const current = accounts.find((a) => a.id === fcr.account_id)
-  const listed = new Set([...myDealers, ...mySubs].map((a) => a.id))
+  const listed = new Set([...myDealers, ...mySubs, ...myOthers].map((a) => a.id))
   const dealerName = (id) => accounts.find((a) => a.id === id)?.company_name
   const monthLabel = fcr.visit_date ? monthName(`${fcr.visit_date.slice(0, 7)}-01`) : ''
 
@@ -473,9 +477,11 @@ export function FCRForm() {
                   {current && !listed.has(current.id) && <option value={current.id}>{current.company_name}{current.bp_code ? ` · BP ${current.bp_code}` : ''}</option>}
                   <optgroup label={`My dealers – ${monthLabel}`}>{myDealers.map((a) => <option key={a.id} value={a.id}>{a.company_name} · BP {a.bp_code}</option>)}</optgroup>
                   <optgroup label="My sub-dealers">{mySubs.map((a) => <option key={a.id} value={a.id}>{a.company_name}{dealerName(a.parent_dealer_id) ? ` (under ${dealerName(a.parent_dealer_id)})` : ''}</option>)}</optgroup>
+                  <optgroup label="Other accounts (not in TTA)">{myOthers.map((a) => <option key={a.id} value={a.id}>{a.company_name}{a.bp_code ? ` · BP ${a.bp_code}` : ''}</option>)}</optgroup>
                 </select>
                 {editable && !fcr.id && <button type="button" className="btn-secondary flex-shrink-0" onClick={() => setAddSub(true)} title="Add a sub-dealer under one of your dealers"><Plus size={14} /> Sub-dealer</button>}
               </div>
+              {editable && !fcr.id && <button type="button" className="btn-ghost text-accent px-0 mt-1" onClick={() => setAddOther(true)}><Plus size={14} /> Other account (not in TTA)</button>}
             </Field>
             {!fcr.id && editable && owned && !myDealers.length && <p className="text-[12px] text-ink-3 sm:col-span-3">No dealers are assigned to you for {monthLabel} in the TTA plan. If this is wrong, ask the ACS admin to check the plan upload.</p>}
           </div>
@@ -612,6 +618,8 @@ export function FCRForm() {
         </>}
       </Modal>
 
+      <OtherAccountQuickAdd open={addOther} onClose={() => setAddOther(false)}
+        onCreated={async (acc) => { setAddOther(false); await reloadAccounts(); setFcr((f) => ({ ...f, account_id: acc.id, template_id: null, form_data: null })) }} />
       <SubDealerQuickAdd open={addSub} onClose={() => setAddSub(false)} dealers={myDealers}
         onCreated={async (acc) => { setAddSub(false); await reloadAccounts(); setFcr((f) => ({ ...f, account_id: acc.id, template_id: null, form_data: null })) }} />
 

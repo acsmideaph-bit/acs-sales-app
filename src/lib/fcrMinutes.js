@@ -60,7 +60,8 @@ export function buildMinutes({ fcr, submitterName, submitterPosition }) {
   if (snap?.bp_code) {
     const php = (n) => `PHP ${peso(Math.round(n || 0))}`
     const mon = (m) => fmt(m, 'MMMM yyyy')
-    const lines = [`FY ${snap.year} TTA target: ${php(snap.fy_target)} (BP code ${snap.bp_code})`]
+    // An Other account (not in the TTA plan) has no target: its sales are incremental.
+    const lines = [snap.fy_target ? `FY ${snap.year} TTA target: ${php(snap.fy_target)} (BP code ${snap.bp_code})` : `No TTA target for ${snap.year} (BP code ${snap.bp_code}): sales below are incremental`]
     if (snap.month_target != null) lines.push(`Target for ${mon(snap.visit_month)}: ${php(snap.month_target)}; ${snap.quarter} target: ${php(snap.quarter_target)}`)
     if (snap.as_of) {
       const a = snap.ytd_target ? ` (${((snap.ytd_actual / snap.ytd_target) * 100).toFixed(1)}% of target ${php(snap.ytd_target)})` : ''

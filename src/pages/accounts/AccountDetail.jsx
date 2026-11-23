@@ -48,8 +48,9 @@ export function AccountDetail() {
   const approved = fcrs.filter((f) => f.status === 'approved')
   const suggestions = buildSuggestions(approved)
   const info = [
-    ['Type', account.account_type === 'sub_dealer' ? 'Sub-dealer' : 'Dealer'],
-    account.account_type === 'sub_dealer' ? null : ['BP code', account.bp_code || <span key="nb" className="text-warn">Not linked to the TTA plan</span>],
+    ['Type', account.account_type === 'sub_dealer' ? 'Sub-dealer' : account.account_type === 'other' ? 'Other account (not in TTA): incremental sales' : 'Dealer'],
+    account.account_type === 'sub_dealer' ? null : ['BP code', account.bp_code || <span key="nb" className="text-warn">{account.account_type === 'other' ? 'No BP yet' : 'Not linked to the TTA plan'}</span>],
+    account.account_type === 'other' ? ['Added by', `${byId[account.created_by]?.full_name || ''} on ${fmt(account.created_at)}`] : null,
     account.registered_name ? ['Registered name', account.registered_name] : null,
     account.area ? ['Plan area', account.area] : null,
     ['Owner/s', account.owners], ['Contact no.', account.contact_no], ['Email', account.email],
@@ -58,7 +59,7 @@ export function AccountDetail() {
       ? ['Dealer', parent ? <Link key="p" className="text-accent hover:underline" to={`/accounts/${parent.id}`}>{parent.company_name}</Link> : '—']
       : ['Classification', account.dealer_classification],
     account.account_type === 'sub_dealer' ? null : ['Channel', account.channel],
-    [account.account_type === 'sub_dealer' ? 'KAM' : 'KAM this month', byId[account.kam_id]?.full_name], ['Visit freq / days', account.visit_freq_days], ['Priority', account.priority],
+    [account.account_type === 'dealer' ? 'KAM this month' : 'KAM', byId[account.kam_id]?.full_name], ['Visit freq / days', account.visit_freq_days], ['Priority', account.priority],
     account.account_type === 'sub_dealer' ? null : ['Payment terms', account.payment_terms],
     account.account_type === 'sub_dealer' ? null : ['Credit limit', account.credit_limit != null ? `PHP ${peso(account.credit_limit)}` : ''],
     ['Contact', [account.contact_person, account.contact_designation].filter(Boolean).join(', ')], ['Contact email', account.contact_email],
