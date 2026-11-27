@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { Plus, X } from 'lucide-react'
 import {
   HEADER_FIELDS, columnTotal, peso, matrixCell, matrixColumnLabels,
-  showSalesData, salesToggleAfterKey,
+  showSalesData, salesToggleAfterKey, countedStockRows, stockByLine, stockTotals,
 } from '../../lib/fcrTemplates'
 import { fmt } from '../../lib/dates'
 import { PerformanceTable } from '../../components/Performance'
@@ -202,6 +202,36 @@ function TextSection({ s, value, onChange, readOnly, error }) {
   )
 }
 
+// Customer stock count: entered on its own page (StockCount.jsx); the form
+// shows only a summary and the button that opens it.
+function StockSummary({ s, value, readOnly, onOpen }) {
+  const rows = countedStockRows(value)
+  const t = stockTotals(rows)
+  return (
+    <section id={`sec-${s.key}`} className="border border-ink rounded overflow-hidden">
+      <SectionBar title={s.title} right={<span className="not-italic font-medium text-white/70">Optional</span>} />
+      <div className="bg-white px-3 py-2.5">
+        {rows.length ? (
+          <table className="w-full text-[13px] tabular-nums">
+            <thead><tr className="text-[12px] text-ink-3"><th className="text-left font-medium py-1">Product line</th><th className="text-right font-medium">SKUs</th><th className="text-right font-medium">On hand</th><th className="text-right font-medium">Display / demo</th></tr></thead>
+            <tbody>
+              {stockByLine(rows).map((g) => (
+                <tr key={g.line} className="border-t border-line"><td className="py-1">{g.label}</td><td className="text-right">{g.skus}</td><td className="text-right">{g.on_hand}</td><td className="text-right">{g.display}</td></tr>
+              ))}
+              <tr className="border-t border-ink/70 font-semibold"><td className="py-1">Total</td><td className="text-right">{t.skus}</td><td className="text-right">{t.on_hand}</td><td className="text-right">{t.display}</td></tr>
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-[13px] text-ink-3">{readOnly ? 'Not counted on this visit.' : "Not counted. Optional: record the customer's units on hand and display/demo units per SKU on a separate page. If entered, the customer confirms it with the minutes."}</p>
+        )}
+        {onOpen && (readOnly ? rows.length > 0 : true) && (
+          <button type="button" className="btn-secondary mt-2" onClick={onOpen}>{readOnly ? 'View stock count' : rows.length ? 'Edit stock count' : 'Count stock'}</button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export function CustomerInfo({ template, info, visitDate, period, kamName }) {
   const fields = HEADER_FIELDS(template)
   return (
@@ -247,7 +277,7 @@ function SalesDataToggle({ checked, onChange, readOnly }) {
   )
 }
 
-export function FCRFormBody({ template, formData, onChange, readOnly, errors = {}, performanceLoading = false }) {
+export function FCRFormBody({ template, formData, onChange, readOnly, errors = {}, performanceLoading = false, onOpenStock }) {
   const set = (key) => (v) => onChange({ ...formData, [key]: v })
   const toggleAfter = salesToggleAfterKey(template)
   const toggle = (
@@ -258,6 +288,7 @@ export function FCRFormBody({ template, formData, onChange, readOnly, errors = {
     const value = formData[s.key]
     if (s.kind === 'performance') return <PerformanceSection key={s.key} s={s} value={value} loading={performanceLoading} />
     if (s.kind === 'text') return <TextSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} error={errors[s.key]} />
+    if (s.kind === 'stock') return <StockSummary key={s.key} s={s} value={value} readOnly={readOnly} onOpen={onOpenStock} />
     if (s.kind === 'matrix') return <MatrixSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} />
     return <GridSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} />
   }

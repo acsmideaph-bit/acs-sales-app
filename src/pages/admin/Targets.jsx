@@ -361,6 +361,11 @@ function DsrUpload({ onApplied }) {
       for (const m of loads) {
         const r = await rpc('import_sales_actuals', { p_month: m.month, p_rows: m.rows, p_file_name: file?.name, p_dry_run: false, p_categories: payloadFor(m) })
         if (!r.applied) { toast.error(`${monthName(m.month)} not loaded: ${(r.errors || []).map(errText).join('; ')}`); break }
+        // SKU list + units per dealer for the customer stock count (files with SAP code and quantity).
+        if (m.skus?.length) {
+          try { await rpc('import_sku_lines', { p_month: m.month, p_products: m.products, p_rows: m.skus }) }
+          catch (e) { toast.error(`${monthName(m.month)}: sales loaded, SKU list not updated (${e.message})`) }
+        }
         done++
       }
       if (done) toast.success(`${done} month${done === 1 ? '' : 's'} of sales loaded`)
@@ -406,6 +411,9 @@ function DsrUpload({ onApplied }) {
               Sheet <strong className="text-ink-2">{parsed.sheet}</strong>, header on line {parsed.columns.headerLine}: BP "{parsed.columns.bp}", amount "{parsed.columns.amount}"
               {parsed.columns.month && <>, month "{parsed.columns.month}"{parsed.columns.year && <> / "{parsed.columns.year}"</>}</>}
               {parsed.columns.scenario && <>, actual scenario only ("{parsed.columns.scenario}")</>}.
+              {parsed.columns.sku
+                ? <> SKU detail found ("{parsed.columns.sku}", "{parsed.columns.qty}"): the SKU list for stock counts is updated too.</>
+                : <> No SAP code / quantity columns: the SKU list for stock counts is not updated.</>}
             </p>
           </div>
         )}

@@ -7,6 +7,7 @@ import logoUrl from './cmip-logo.jpg'
 import { fmt, fmtDateTime } from './dates'
 import {
   templateFor, HEADER_FIELDS, filledRows, columnTotal, peso, matrixCell, matrixColumnLabels, normalizeFormData,
+  countedStockRows, stockTotals, STOCK_LINE_LABELS,
 } from './fcrTemplates'
 import { buildMinutes } from './fcrMinutes'
 import { monthWeeks, byDayPeriod, monthLabel, WEEKDAYS } from './mcp'
@@ -136,6 +137,26 @@ function matrixSection(doc, y, s, v) {
   return doc.lastAutoTable.finalY + 10
 }
 
+// Customer stock count: counted SKUs only, grouped by product line.
+function stockSection(doc, y, s, v) {
+  y = bar(doc, y, `${s.title} (units)`)
+  const rows = countedStockRows(v)
+  if (!rows.length) {
+    autoTable(doc, { ...tableStyles, startY: y, body: [['Not counted on this visit.']] })
+    return doc.lastAutoTable.finalY + 10
+  }
+  const t = stockTotals(rows)
+  autoTable(doc, {
+    ...tableStyles, startY: y,
+    head: [['Product line', 'SKU', 'SAP code', 'On hand', 'Display / demo']],
+    body: rows.map((r) => [STOCK_LINE_LABELS[r.line], r.description, r.sap_code, r.on_hand, r.display]),
+    foot: [['TOTAL', `${t.skus} SKU${t.skus === 1 ? '' : 's'}`, '', { content: String(t.on_hand), styles: { halign: 'right' } }, { content: String(t.display), styles: { halign: 'right' } }]],
+    footStyles: { fillColor: [245, 245, 245], textColor: 0, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 82 }, 2: { cellWidth: 64 }, 3: { halign: 'right', cellWidth: 52 }, 4: { halign: 'right', cellWidth: 66 } },
+  })
+  return doc.lastAutoTable.finalY + 10
+}
+
 export async function renderFcr(doc, { fcr, submitterName, submitterPosition, reviewerName, firstPage = true }) {
   const t = templateFor(fcr.template_id, fcr.template_version)
   const fd = normalizeFormData(t, fcr.form_data)
@@ -165,6 +186,7 @@ export async function renderFcr(doc, { fcr, submitterName, submitterPosition, re
     if (s.kind === 'text') { y = bar(doc, y, s.title); y = textBox(doc, y, fd[s.key], s.key === 'coverage_notes' ? 70 : 45) }
     else if (s.kind === 'matrix') y = matrixSection(doc, y, s, fd[s.key])
     else if (s.kind === 'performance') y = performanceSection(doc, y, s, fd[s.key])
+    else if (s.kind === 'stock') y = stockSection(doc, y, s, fd[s.key])
     else y = gridSection(doc, y, s, fd[s.key])
   }
 

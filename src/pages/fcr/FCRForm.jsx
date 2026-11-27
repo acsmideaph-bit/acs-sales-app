@@ -18,6 +18,7 @@ import { SubDealerQuickAdd } from './SubDealerQuickAdd'
 import { OtherAccountQuickAdd } from './OtherAccountQuickAdd'
 import { downloadFcrPdf } from '../../lib/lazy'
 import { FCRFormBody, CustomerInfo } from './FCRFormBody'
+import { StockCount } from './StockCount'
 import { MinutesView } from '../../components/MinutesView'
 import { VisitPhoto } from '../../components/VisitPhoto'
 import { AccountInsights } from '../../components/AccountInsights'
@@ -59,6 +60,7 @@ export function FCRForm() {
   const [perfLoading, setPerfLoading] = useState(false)
   const [addSub, setAddSub] = useState(false)
   const [addOther, setAddOther] = useState(false)
+  const [stockOpen, setStockOpen] = useState(false)
 
   const reloadAccounts = useCallback(() => fetchAccounts({ activeOnly: false }).then(setAccounts), [])
   useEffect(() => { reloadAccounts() }, [reloadAccounts])
@@ -492,7 +494,7 @@ export function FCRForm() {
               {!wide && photoPanel}
               <CustomerInfo template={template} info={customerInfo} visitDate={fcr.visit_date} period={fcr.period} kamName={kamName} />
               <FCRFormBody template={template} formData={fcr.form_data} readOnly={!editable} errors={errors} performanceLoading={perfLoading}
-                onChange={(fd) => update({ form_data: fd })} />
+                onChange={(fd) => update({ form_data: fd })} onOpenStock={fcr.account_id ? () => setStockOpen(true) : undefined} />
             </>
           )}
         </div>
@@ -617,6 +619,18 @@ export function FCRForm() {
           <p className="text-2xs text-ink-4 mt-2">Send it to the number above, so the record matches. If Viber does not open on this device, copy the message and send it from your phone.</p>
         </>}
       </Modal>
+
+      {template?.sections.some((s) => s.kind === 'stock') && fcr.form_data && (
+        <StockCount open={stockOpen} value={fcr.form_data.stock_count} readOnly={!editable}
+          onChange={(v) => {
+            // Only a real change to the counted rows marks the FCR changed.
+            if (JSON.stringify(v.rows) === JSON.stringify(fcr.form_data.stock_count?.rows || [])) return
+            setFcr((f) => ({ ...f, form_data: { ...f.form_data, stock_count: v } })); setDirty(true)
+          }}
+          onDone={async () => { setStockOpen(false); if (editable && dirty) await save() }}
+          accountId={fcr.account_id} fcrId={fcr.id} company={customerInfo?.company_name} visitDate={fcr.visit_date}
+          ackOut={fcr.ack_status !== 'not_sent'} />
+      )}
 
       <OtherAccountQuickAdd open={addOther} onClose={() => setAddOther(false)}
         onCreated={async (acc) => { setAddOther(false); await reloadAccounts(); setFcr((f) => ({ ...f, account_id: acc.id, template_id: null, form_data: null })) }} />

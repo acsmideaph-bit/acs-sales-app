@@ -192,6 +192,21 @@ const ACS_DEALER_V3 = {
   sections: ACS_DEALER_V2.sections.map((x) => (x.key === 'get_back_items' ? getBackRows : x)),
 }
 
+// v4 (Nov 27, 2026): optional customer stock count per SKU (units on hand and
+// display/demo units), entered on its own page so the form stays short. When
+// entered it is part of the minutes the customer confirms. Everything else is
+// v3 unchanged.
+const stockCount = { key: 'stock_count', title: 'Customer Stock Count', kind: 'stock' }
+const insertAfter = (sections, key, add) => {
+  const i = sections.findIndex((x) => x.key === key)
+  return [...sections.slice(0, i + 1), add, ...sections.slice(i + 1)]
+}
+const ACS_DEALER_V4 = {
+  ...ACS_DEALER_V3,
+  version: 4,
+  sections: insertAfter(ACS_DEALER_V3.sections, 'product_targets', stockCount),
+}
+
 const ACS_SUB_DEALER_V1 = {
   id: 'acs_sub_dealer',
   version: 1,
@@ -244,18 +259,27 @@ const ACS_SUB_DEALER_V2 = {
   sections: ACS_SUB_DEALER_V1.sections.map((x) => (x.key === 'get_back_items' ? getBackRows : x)),
 }
 
+// v3 (Nov 27, 2026): optional customer stock count, as dealer v4.
+const ACS_SUB_DEALER_V3 = {
+  ...ACS_SUB_DEALER_V2,
+  version: 3,
+  sections: insertAfter(ACS_SUB_DEALER_V2.sections, 'sell_through', stockCount),
+}
+
 export const TEMPLATES = {
   'acs_dealer@1': ACS_DEALER_V1,
   'acs_dealer@2': ACS_DEALER_V2,
   'acs_dealer@3': ACS_DEALER_V3,
+  'acs_dealer@4': ACS_DEALER_V4,
   'acs_sub_dealer@1': ACS_SUB_DEALER_V1,
   'acs_sub_dealer@2': ACS_SUB_DEALER_V2,
+  'acs_sub_dealer@3': ACS_SUB_DEALER_V3,
 }
 
 // Latest version per template id -- what new FCRs are filed under.
 export const CURRENT = {
-  acs_dealer: ACS_DEALER_V3,
-  acs_sub_dealer: ACS_SUB_DEALER_V2,
+  acs_dealer: ACS_DEALER_V4,
+  acs_sub_dealer: ACS_SUB_DEALER_V3,
 }
 
 export const templateFor = (id, version) =>
@@ -277,6 +301,7 @@ const blankRow = (section, label) => {
 export const emptySection = (section) => {
   if (section.kind === 'text') return ''
   if (section.kind === 'performance') return null
+  if (section.kind === 'stock') return { rows: [] }
   if (section.kind === 'matrix') return { period: section.periods[0], v: {} }
   const rows = section.fixedRows
     ? section.fixedRows.map((l) => blankRow(section, l))
@@ -325,6 +350,7 @@ export const normalizeFormData = (template, saved) => {
     const v = saved?.[s.key]
     if (s.kind === 'text') out[s.key] = typeof v === 'string' ? v : ''
     else if (s.kind === 'performance') out[s.key] = v && typeof v === 'object' ? v : null
+    else if (s.kind === 'stock') out[s.key] = { rows: (Array.isArray(v?.rows) ? v.rows : []).map(stockRow).filter((r) => r.sap_code || r.description) }
     else if (s.kind === 'matrix') out[s.key] = { ...blank, ...(v || {}), v: v?.v || {} }
     else {
       let rows = Array.isArray(v?.rows) ? v.rows.map((r) => ({ ...blankRow(s), ...r })) : blank.rows
@@ -393,6 +419,7 @@ export const matrixHasContent = (section, value) =>
 export const sectionHasContent = (section, value) => {
   if (section.kind === 'text') return Boolean(String(value || '').trim())
   if (section.kind === 'performance') return Boolean(value?.bp_code)
+  if (section.kind === 'stock') return countedStockRows(value).length > 0
   if (section.kind === 'matrix') return matrixHasContent(section, value)
   const fieldsFilled = (section.fields || []).some((f) => String(value?.f?.[f.key] ?? '').trim())
   return fieldsFilled || filledRows(section, value).length > 0
@@ -459,3 +486,41 @@ export const HEADER_FIELDS = (template) => [
   ['dealer_classification', template.header.classificationLabel],
   ['channel', template.header.channelLabel],
 ]
+
+// ---------------------------------------------------------------------------
+// Customer stock count (form_data.stock_count, dealer v4 / sub-dealer v3)
+// ---------------------------------------------------------------------------
+// One row per SKU: { sap_code, description, line, on_hand, display }.
+// on_hand / display are whole-number strings. Blank = not counted; "0" =
+// counted, none. Only counted rows reach the minutes, PDF and reports.
+
+export const STOCK_LINES = ['RAC', 'LC', 'WINDOW', 'OTHER']
+export const STOCK_LINE_LABELS = { RAC: 'High Wall', LC: 'Light Commercial', WINDOW: 'Window', OTHER: 'Other models' }
+
+// Digits only, at most 5: a count is never negative or fractional.
+export const cleanCount = (v) => String(v ?? '').replace(/\D/g, '').slice(0, 5).replace(/^0+(?=\d)/, '')
+
+export const stockRow = (r) => ({
+  sap_code: String(r?.sap_code ?? '').trim(),
+  description: String(r?.description ?? '').trim(),
+  line: STOCK_LINES.includes(r?.line) ? r.line : 'OTHER',
+  on_hand: cleanCount(r?.on_hand),
+  display: cleanCount(r?.display),
+})
+
+export const stockCounted = (r) => r.on_hand !== '' || r.display !== ''
+
+export const sortStockRows = (rows) => [...rows].sort((a, b) =>
+  STOCK_LINES.indexOf(a.line) - STOCK_LINES.indexOf(b.line))   // stable: keeps the KAM's order within a line
+
+export const countedStockRows = (value) => sortStockRows((value?.rows || []).map(stockRow).filter(stockCounted))
+
+export const stockTotals = (rows) => rows.reduce((t, r) => ({
+  skus: t.skus + 1,
+  on_hand: t.on_hand + (Number(r.on_hand) || 0),
+  display: t.display + (Number(r.display) || 0),
+}), { skus: 0, on_hand: 0, display: 0 })
+
+export const stockByLine = (rows) => STOCK_LINES
+  .map((line) => ({ line, label: STOCK_LINE_LABELS[line], ...stockTotals(rows.filter((r) => r.line === line)) }))
+  .filter((g) => g.skus > 0)

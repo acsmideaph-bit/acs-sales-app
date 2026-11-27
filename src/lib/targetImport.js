@@ -224,13 +224,24 @@ export function parseDsr(rows, { categoryCol = null, include = ACS_CATEGORIES, r
   const yearIx = h.cells.findIndex((x) => x === 'YEAR' || x === 'FISCAL YEAR')
   const scenarioIx = h.cells.findIndex((x) => x === 'SCENARIO')
   const catIx = categoryCol ?? detectCategoryColumn(rows, h, [bpIx, amtIx, monthIx, yearIx, scenarioIx])
+  // SKU detail (SAP gross-sales flat file): SAP code + quantity per line. When
+  // present, the load also refreshes the SKU list and units per dealer used by
+  // the customer stock count (Nov 27, 2026). Optional: a DSR without them
+  // loads sales exactly as before.
+  const skuIx = h.cells.findIndex((x) => ['SAP CODE', 'MATERIAL', 'MATERIAL CODE', 'MATERIAL NO.', 'ITEM CODE', 'SKU'].includes(x))
+  const descIx = h.cells.findIndex((x) => ['ITEM DESCRIPTION', 'MATERIAL DESCRIPTION', 'DESCRIPTION', 'ITEM NAME'].includes(x))
+  const qtyIx = h.cells.findIndex((x) => ['QTY', 'QUANTITY', 'QTY SOLD', 'UNITS', 'BILLED QTY'].includes(x))
+  const modelIx = h.cells.findIndex((x) => ['OLD CODE', 'MODEL', 'MODEL CODE', 'MODEL NO.'].includes(x))
+  const withSkus = skuIx >= 0 && descIx >= 0 && qtyIx >= 0
+  let skippedSku = 0
   // Any other column that names MBT on a row (Product Category, Type, BU...)
   // makes that row MBT, whatever the product-group column says.
   const guardIx = h.cells.map((x, i) => (i !== catIx && /CATEGORY|TYPE|LINE|\bBU\b|BUSINESS|DIVISION|SEGMENT|GROUP/.test(x) ? i : -1)).filter((i) => i >= 0)
   const headers = (rows[h.index] || []).map((v, i) => ({ index: i, label: String(v ?? '').trim() || `Column ${i + 1}` }))
   const label = (i) => (i >= 0 ? headers[i]?.label : null)
   const base = {
-    columns: { bp: label(bpIx), amount: label(amtIx), category: label(catIx), categoryIndex: catIx, month: label(monthIx), year: label(yearIx), scenario: label(scenarioIx), headerLine: h.index + 1 },
+    columns: { bp: label(bpIx), amount: label(amtIx), category: label(catIx), categoryIndex: catIx, month: label(monthIx), year: label(yearIx), scenario: label(scenarioIx), headerLine: h.index + 1,
+      sku: withSkus ? label(skuIx) : null, qty: withSkus ? label(qtyIx) : null },
     headers, multiMonth: monthIx >= 0,
   }
   if (catIx < 0) return { ...base, needsCategory: true, months: [], rows: [], warnings: [], lines: 0, total: 0, categories: [] }
@@ -241,7 +252,7 @@ export function parseDsr(rows, { categoryCol = null, include = ACS_CATEGORIES, r
   const warnings = []
   let skippedScenario = 0
   let lines = 0
-  const bucket = (k) => { if (!months.has(k)) months.set(k, { month: k === 'single' ? null : k, by: new Map(), cats: new Map(), lines: 0 }); return months.get(k) }
+  const bucket = (k) => { if (!months.has(k)) months.set(k, { month: k === 'single' ? null : k, by: new Map(), cats: new Map(), lines: 0, units: new Map(), products: new Map() }); return months.get(k) }
   const addCat = (map, found, countedAs, raw, a) => {
     const cs = map.get(found) || { category: found, countedAs, raw: new Set(), lines: 0, amount: 0, included: inc.has(countedAs) }
     cs.raw.add(raw); cs.lines += 1; cs.amount += a
@@ -274,7 +285,17 @@ export function parseDsr(rows, { categoryCol = null, include = ACS_CATEGORIES, r
     const cur = b.by.get(bp) || { bp_code: bp, amount: 0, lines: 0 }
     cur.amount += a; cur.lines += 1; b.lines += 1; lines += 1
     b.by.set(bp, cur)
+    if (withSkus) {
+      const sap = String(row[skuIx] ?? '').trim()
+      const desc = String(row[descIx] ?? '').replace(/\s+/g, ' ').trim()
+      const q = Number(row[qtyIx])
+      if (!/^[0-9A-Za-z./-]{3,30}$/.test(sap) || !desc || !Number.isFinite(q)) { skippedSku++; continue }
+      const uk = `${bp}|${sap}`
+      b.units.set(uk, (b.units.get(uk) || 0) + q)
+      b.products.set(sap, { sap_code: sap, description: desc.slice(0, 200), model_code: modelIx >= 0 ? String(row[modelIx] ?? '').trim().slice(0, 60) || null : null, product_line: cat, category: raw.slice(0, 60) })
+    }
   }
+  if (skippedSku) warnings.push({ type: 'sku', text: `${skippedSku} ACS line${skippedSku === 1 ? '' : 's'} had no usable SAP code, description or quantity; their sales count, but they are left out of the SKU list` })
   if (skippedScenario) warnings.push({ type: 'scenario', text: `${skippedScenario} line${skippedScenario === 1 ? '' : 's'} not in an actual (ACT) scenario were left out` })
 
   const finishCats = (map) => [...map.values()]
@@ -284,8 +305,9 @@ export function parseDsr(rows, { categoryCol = null, include = ACS_CATEGORIES, r
     .map((b) => {
       const out = [...b.by.values()].map((x) => ({ ...x, amount: Math.round(x.amount * 100) / 100 }))
       const categories = finishCats(b.cats)
+      const skus = [...b.units.entries()].map(([k, qty]) => { const [bp_code, sap_code] = k.split('|'); return { bp_code, sap_code, qty } })
       return {
-        month: b.month, rows: out, lines: b.lines, categories,
+        month: b.month, rows: out, lines: b.lines, categories, skus, products: [...b.products.values()],
         total: out.reduce((s, x) => s + x.amount, 0),
         excludedTotal: categories.filter((c) => !c.included).reduce((s, c) => s + c.amount, 0),
       }

@@ -83,6 +83,19 @@ to the wrong project before.
   test `supabase/tests/06_insights_test.ts`). Cached per account in
   `account_insights`; daily caps; every call in `ai_log`; no key = rules text.
 
+- **Customer stock count is optional and confirmed** (Nov 27, 2026). Dealer
+  v4 / sub-dealer v3 add section `stock_count` (kind `stock`), stored in
+  `form_data.stock_count.rows` `{sap_code, description, line, on_hand, display}`
+  (whole-number strings; blank = not counted, "0" = none). Only counted rows
+  are saved. Entered on its own page (`StockCount.jsx`, full-screen over the
+  FCR); the form shows a summary. When entered it is in the minutes (so the
+  customer confirms it) and the PDF; it is NOT a sales section, so "Show Sales
+  Data" does not hide it. SKU list = `products`, units per dealer =
+  `dealer_sku_sales`, both loaded by `import_sku_lines` after a DSR month loads
+  (files with SAP Code + QTY). Pre-fill = `account_stock_skus()` (visibility-gated;
+  `can_view_account` returns NULL, not false: always coalesce). Test:
+  `supabase/tests/08_stock_count_smoke.sql`.
+
 ## Conventions
 
 - Week = **Monday–Sunday** everywhere (`src/lib/dates.js` and

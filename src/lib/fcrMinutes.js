@@ -1,5 +1,5 @@
 import { fmt, todayYmd } from './dates'
-import { templateFor, filledRows, sectionHasContent, peso, columnTotal, matrixCell, getBackItems, getBackLine, showSalesData, SALES_SECTION_KEYS } from './fcrTemplates'
+import { templateFor, filledRows, sectionHasContent, peso, columnTotal, matrixCell, getBackItems, getBackLine, showSalesData, SALES_SECTION_KEYS, countedStockRows, stockTotals, STOCK_LINE_LABELS } from './fcrTemplates'
 
 // Builds the Minutes of the Meeting from an FCR. ONE function, used by the
 // FCR preview, the public acknowledgement page and the PDF, so what the
@@ -99,6 +99,19 @@ export function buildMinutes({ fcr, submitterName, submitterPosition }) {
       }
       if (lines.length) blocks.push({ title: m.title.replace('Sales Update - ', 'Sales Update: '), lines })
     }
+  }
+
+  // Customer stock count (optional; dealer v4 / sub-dealer v3). When entered,
+  // the customer confirms it like the rest of the minutes. Not sales data:
+  // the "Show Sales Data" box does not hide it.
+  const sc = sec('stock_count')
+  const stock = sc ? countedStockRows(fd[sc.key]) : []
+  if (stock.length) {
+    const units = (r) => [r.on_hand !== '' && `${r.on_hand} on hand`, r.display !== '' && `${r.display} display/demo`].filter(Boolean).join(', ')
+    const t = stockTotals(stock)
+    const lines = stock.map((r) => `${STOCK_LINE_LABELS[r.line]}: ${r.description}${r.sap_code ? ` (SAP ${r.sap_code})` : ''} - ${units(r)}`)
+    lines.push(`Total: ${t.on_hand} units on hand, ${t.display} display/demo units (${t.skus} SKU${t.skus === 1 ? '' : 's'})`)
+    blocks.push({ title: 'Customer Stock Count', lines })
   }
 
   const po = sec('project_opportunities')
