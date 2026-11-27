@@ -1,5 +1,5 @@
 import { fmt, todayYmd } from './dates'
-import { templateFor, filledRows, sectionHasContent, peso, columnTotal, matrixCell, getBackItems, getBackLine } from './fcrTemplates'
+import { templateFor, filledRows, sectionHasContent, peso, columnTotal, matrixCell, getBackItems, getBackLine, showSalesData, SALES_SECTION_KEYS } from './fcrTemplates'
 
 // Builds the Minutes of the Meeting from an FCR. ONE function, used by the
 // FCR preview, the public acknowledgement page and the PDF, so what the
@@ -16,7 +16,10 @@ export function buildMinutes({ fcr, submitterName, submitterPosition }) {
   const t = templateFor(fcr.template_id, fcr.template_version)
   const fd = fcr.form_data || {}
   const ci = fcr.customer_info || {}
-  const sec = (k) => t.sections.find((s) => s.key === k)
+  // Sales sections are left out of the minutes unless the KAM ticked
+  // "Show sales data" (confidential; default off).
+  const withSales = showSalesData(fd)
+  const sec = (k) => (!withSales && SALES_SECTION_KEYS.includes(k) ? undefined : t.sections.find((s) => s.key === k))
   const blocks = []
 
   const pe = sec('program_execution')

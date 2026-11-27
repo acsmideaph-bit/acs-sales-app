@@ -109,10 +109,13 @@ function performanceSection(doc, y, s, v) {
     columnStyles: Object.fromEntries([...Array(14).keys()].map((i) => [i, { halign: i === 0 ? 'left' : 'right', fontStyle: i === 0 || i === 13 || i === vi ? 'bold' : 'normal' }])),
   })
   y = doc.lastAutoTable.finalY
+  // Wrap to the page width: one long line ran off the right edge and cut
+  // the FY target figure.
   doc.setFontSize(6.5); doc.setTextColor(90)
-  doc.text(`Target: TTA plan. Actual: RAC, LC and Window AC from the final DSR, MBT excluded${v.as_of ? ` loaded through ${fmt(v.as_of, 'MMMM yyyy')}` : ' (none loaded yet)'}. YTD covers the months loaded. FY ${v.year} TTA target: PHP ${Number(v.fy_target || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 })}.`, M, y + 8)
+  const note = doc.splitTextToSize(`Target: TTA plan. Actual: RAC, LC and Window AC from the final DSR, MBT excluded${v.as_of ? ` loaded through ${fmt(v.as_of, 'MMMM yyyy')}` : ' (none loaded yet)'}. YTD covers the months loaded. FY ${v.year} TTA target: PHP ${Number(v.fy_target || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 })}.`, doc.internal.pageSize.getWidth() - M * 2)
+  doc.text(note, M, y + 8)
   doc.setTextColor(0)
-  return y + 16
+  return y + 8 + note.length * 8
 }
 
 function matrixSection(doc, y, s, v) {
@@ -286,7 +289,12 @@ export function renderMcp(doc, { title, month, ownerName, ownerTeam, items, note
     ...tableStyles, startY: M + 28, head, body,
     styles: { ...tableStyles.styles, fontSize: 7, minCellHeight: 14 },
     headStyles: { ...tableStyles.headStyles, fillColor: BAR, textColor: 255 },
-    columnStyles: { 0: { cellWidth: 34, halign: 'center' }, 1: { cellWidth: 26, halign: 'center' } },
+    // Equal day columns: auto widths followed the text, so a light Monday
+    // came out narrower than a busy Tuesday.
+    columnStyles: {
+      0: { cellWidth: 34, halign: 'center' }, 1: { cellWidth: 26, halign: 'center' },
+      ...Object.fromEntries(head[0].slice(2).map((_, i) => [i + 2, { cellWidth: (pw - M * 2 - 34 - 26) / (head[0].length - 2) }])),
+    },
   })
 }
 

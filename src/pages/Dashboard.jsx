@@ -93,9 +93,10 @@ export function Dashboard() {
               tone={!planNext && daysLeft <= 7 ? 'bad' : undefined} sub={!planNext ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left this month` : `${planNext.visits?.length || 0} visits`} />
           </div>
 
-          <div className="panel">
+          <div className="panel min-w-0">
             <div className="panel-head"><span className="panel-title">My open FCRs</span><Link to="/fcr" className="text-[12px] text-accent flex items-center gap-1">All FCRs <ArrowRight size={12} /></Link></div>
             {mine.open.length === 0 ? <Empty title="Nothing open">Every FCR is with your superior or approved.</Empty> : (
+              <div className="overflow-x-auto">{/* phones: scroll the table, not the page */}
               <table className="tbl">
                 <thead><tr><th>Visit</th><th>Account</th><th>Customer</th><th>Status</th><th>Next step</th></tr></thead>
                 <tbody>
@@ -110,6 +111,7 @@ export function Dashboard() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         </div>

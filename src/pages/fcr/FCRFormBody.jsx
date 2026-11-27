@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { Plus, X } from 'lucide-react'
 import {
   HEADER_FIELDS, columnTotal, peso, matrixCell, matrixColumnLabels,
+  showSalesData, salesToggleAfterKey,
 } from '../../lib/fcrTemplates'
 import { fmt } from '../../lib/dates'
 import { PerformanceTable } from '../../components/Performance'
@@ -223,17 +224,48 @@ export function CustomerInfo({ template, info, visitDate, period, kamName }) {
   )
 }
 
+// Confidentiality switch for the minutes (Nov 27, 2026). Off by default:
+// some people who confirm the minutes may not see the account's sales.
+// Only the minutes (preview, customer page, PDF minutes) follow it; the form
+// keeps showing the figures to the KAM, RSM and admins.
+function SalesDataToggle({ checked, onChange, readOnly }) {
+  if (readOnly) {
+    return (
+      <p className="px-3 py-2 border border-line rounded bg-white text-[12px] text-ink-3">
+        Sales data in the minutes: <span className="font-medium text-ink">{checked ? 'shown to the customer' : 'not shown'}</span>
+      </p>
+    )
+  }
+  return (
+    <label className="flex items-start gap-2.5 px-3 py-2.5 border border-line rounded bg-white cursor-pointer">
+      <input type="checkbox" className="mt-0.5 accent-accent" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="text-[13px] leading-snug">
+        <span className="font-medium">Show Sales Data</span>
+        <span className="block text-[12px] text-ink-3">Include this account's targets and sales in the minutes the customer confirms. Leave unticked if the person confirming is not authorized to see them.</span>
+      </span>
+    </label>
+  )
+}
+
 export function FCRFormBody({ template, formData, onChange, readOnly, errors = {}, performanceLoading = false }) {
   const set = (key) => (v) => onChange({ ...formData, [key]: v })
+  const toggleAfter = salesToggleAfterKey(template)
+  const toggle = (
+    <SalesDataToggle key="show_sales_data" checked={showSalesData(formData)} readOnly={readOnly}
+      onChange={(on) => { const { show_sales_data: _, ...rest } = formData; onChange(on ? { ...rest, show_sales_data: true } : rest) }} />
+  )
+  const render = (s) => {
+    const value = formData[s.key]
+    if (s.kind === 'performance') return <PerformanceSection key={s.key} s={s} value={value} loading={performanceLoading} />
+    if (s.kind === 'text') return <TextSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} error={errors[s.key]} />
+    if (s.kind === 'matrix') return <MatrixSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} />
+    return <GridSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} />
+  }
   return (
     <div className="space-y-4">
-      {template.sections.map((s) => {
-        const value = formData[s.key]
-        if (s.kind === 'performance') return <PerformanceSection key={s.key} s={s} value={value} loading={performanceLoading} />
-        if (s.kind === 'text') return <TextSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} error={errors[s.key]} />
-        if (s.kind === 'matrix') return <MatrixSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} />
-        return <GridSection key={s.key} s={s} value={value} onChange={set(s.key)} readOnly={readOnly} />
-      })}
+      {template.sections.map((s) => (
+        s.key === toggleAfter ? <div key={s.key} className="space-y-1.5">{render(s)}{toggle}</div> : render(s)
+      ))}
     </div>
   )
 }

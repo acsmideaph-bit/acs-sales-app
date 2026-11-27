@@ -303,8 +303,23 @@ export const emptyFormData = (template, account) => {
 
 // Merge saved data over a blank shape so new template fields never crash old
 // records, and fixed rows keep their order.
+// Sales figures in an FCR (official target vs actual, TTA trip goal, KAM-typed
+// target vs sales, sell-in/sell-out). Confidential (Nov 27, 2026): some people
+// who confirm the minutes are not cleared to see an account's sales, so the
+// minutes leave these out unless the KAM ticks "Show sales data"
+// (form_data.show_sales_data, default off). The form itself still shows them
+// to the KAM, RSM and admins. Keep in step with get_fcr_ack_details(), which
+// strips the same keys server-side so they never reach the public page.
+export const SALES_SECTION_KEYS = ['account_performance', 'tta_trip', 'product_targets', 'sell_through']
+export const showSalesData = (formData) => formData?.show_sales_data === true
+// The tick box sits right under the first sales section of the template.
+export const salesToggleAfterKey = (template) =>
+  template?.sections.find((s) => SALES_SECTION_KEYS.includes(s.key))?.key || null
+
 export const normalizeFormData = (template, saved) => {
   const out = {}
+  // Not a section, so carry it over explicitly (minutes depend on it).
+  if (showSalesData(saved)) out.show_sales_data = true
   for (const s of template.sections) {
     const blank = emptySection(s)
     const v = saved?.[s.key]

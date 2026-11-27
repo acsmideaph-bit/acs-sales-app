@@ -139,8 +139,8 @@ export function Layout() {
           <p className="text-2xs text-ink-3 truncate">{ROLE_LABELS[profile?.role]}{profile?.team ? ` · ${profile.team}` : ''}{profile?.read_only ? ' · read-only' : ''}</p>
         </div>
         <div className="flex items-center gap-0.5 mt-2">
-          <button className="btn-ghost h-7 px-2 text-[12px]" onClick={() => setSettings(true)}><UserCog size={14} /> Account</button>
-          <button className="btn-ghost h-7 w-7 px-0" onClick={() => setAbout(true)} title="About" aria-label="About"><Info size={14} /></button>
+          <button className="btn-ghost h-7 px-2 text-[12px]" onClick={() => { setOpen(false); setSettings(true) }}><UserCog size={14} /> Account</button>
+          <button className="btn-ghost h-7 w-7 px-0" onClick={() => { setOpen(false); setAbout(true) }} title="About" aria-label="About"><Info size={14} /></button>
           <button className="btn-ghost h-7 px-2 text-[12px] ml-auto" onClick={signOut}><LogOut size={14} /> Sign out</button>
         </div>
       </div>

@@ -60,6 +60,14 @@ to the wrong project before.
 
 - **Visit photo is evidence.** One per FCR (`fcr_photos`, private bucket `fcr-photos`, path `<owner>/<fcr>/<uuid>.jpg`), attached only through `attach_fcr_photo`, required by `ensure_fcr_ack_token`, locked once the request is out. Files purge after 60 days (`purge-fcr-photos`, cron `acs-purge-fcr-photos`); keep the metadata. Don't add location-distance flags (Ronald, Oct 14, 2026). Photos come only from the in-app live camera on a phone (`CameraCapture`; laptops hand off by QR in `VisitPhoto`), never a file input; `attach_fcr_photo` rejects a photo without location. FCR saves are guarded by `updated_at` (stale copy on another device can't overwrite). The customer sees the photo on the ack page through the `ack-photo` Edge Function (10-minute signed URL, live token only, verify_jwt off); never make the bucket public.
 
+- **Sales data stays out of the minutes by default** (Nov 27, 2026). The
+  "Show Sales Data" tick box (`form_data.show_sales_data`, under the first
+  sales section) decides whether `buildMinutes()` includes the sales sections
+  (`SALES_SECTION_KEYS`: account_performance, tta_trip, product_targets,
+  sell_through). `get_fcr_ack_details()` strips the same keys server-side via
+  `fcr_minutes_form_data()`; keep both lists in step. The form itself still
+  shows the figures to KAM/RSM/admins.
+
 - **Get-back items are tracked commitments** (Oct 27, 2026). Current forms
   (dealer v3, sub-dealer v2) store them as rows `{item, due_date}`; older forms
   as free text. Always read them with `getBackItems()` (JS) or
