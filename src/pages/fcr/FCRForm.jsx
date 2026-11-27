@@ -634,7 +634,7 @@ export function FCRForm() {
 
       <OtherAccountQuickAdd open={addOther} onClose={() => setAddOther(false)}
         onCreated={async (acc) => { setAddOther(false); await reloadAccounts(); setFcr((f) => ({ ...f, account_id: acc.id, template_id: null, form_data: null })) }} />
-      <SubDealerQuickAdd open={addSub} onClose={() => setAddSub(false)} dealers={myDealers}
+      <SubDealerQuickAdd open={addSub} onClose={() => setAddSub(false)} dealers={myDealers} ownerId={fcr.owner_id}
         onCreated={async (acc) => { setAddSub(false); await reloadAccounts(); setFcr((f) => ({ ...f, account_id: acc.id, template_id: null, form_data: null })) }} />
 
       <Modal open={showMinutes} onClose={() => setShowMinutes(false)} title="Minutes of the Meeting" width="max-w-2xl"
