@@ -38,3 +38,6 @@ Sample Reports/
 
 # Temporary password sheets (scripts/reset-passwords.mjs)
 ACS Temporary Passwords*.xlsx
+
+# Linked BP codes name customers (company data)
+supabase/seed/bp_links.sql
