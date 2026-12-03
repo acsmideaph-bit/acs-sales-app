@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom'
 
-const RONAPPS_URL = 'https://ronaldacedillo-coder.github.io/ronapps/#next'
+const RONAPPS_URL = 'https://ronaldacedillo-coder.github.io/ronapps/'
 
 // RonApps mark: three ascending teal squares, the same mark the MBT Pipeline
 // app uses, so every RonApps product carries one consistent credit.
