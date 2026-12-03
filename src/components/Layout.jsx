@@ -12,6 +12,7 @@ import { todayYmd } from '../lib/dates'
 import { Modal } from './ui'
 import { AccountSettings } from './AccountSettings'
 import { ErrorBoundary } from './ErrorBoundary'
+import { RonAppsBadge } from './RonAppsBadge'
 
 // Pending-approval counts for the signed-in superior's DIRECT reports. Badges
 // mean approvals never depend on email arriving (MBT lesson 1).
@@ -165,6 +166,7 @@ export function Layout() {
         </main>
       </div>
       <AccountSettings open={settings} onClose={() => setSettings(false)} />
+      <RonAppsBadge />
       <Modal open={about} onClose={() => setAbout(false)} title="About ACS Sales Operations">
         <div className="text-[13px] text-ink-2 space-y-2 leading-relaxed">
           <p>Monthly call planning, Field Contact Reports with customer e-acknowledgement, approvals by direct superiors, and weekly and monthly visibility for the AC Specialist team.</p>
